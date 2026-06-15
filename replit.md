@@ -1,6 +1,6 @@
-# [Project name]
+# WhatsApp AI Agent
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+An AI-powered operator console that connects to your WhatsApp and automatically replies to people on your behalf, mimicking your personal texting style — complete with realistic typing indicators.
 
 ## Run & Operate
 
@@ -10,27 +10,46 @@ _Replace the heading above with the project's name, and this line with one sente
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
 - `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
 - Required env: `DATABASE_URL` — Postgres connection string
+- Required env: `OPENAI_API_KEY` — OpenAI API key for AI reply generation
 
 ## Stack
 
 - pnpm workspaces, Node.js 24, TypeScript 5.9
 - API: Express 5
 - DB: PostgreSQL + Drizzle ORM
+- WhatsApp: @whiskeysockets/baileys (QR code scan, no phone app required)
+- AI: OpenAI gpt-4o-mini (reply generation + style analysis)
 - Validation: Zod (`zod/v4`), `drizzle-zod`
 - API codegen: Orval (from OpenAPI spec)
 - Build: esbuild (CJS bundle)
+- Frontend: React + Vite + Tailwind + shadcn/ui
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- `lib/api-spec/openapi.yaml` — API contract source of truth
+- `lib/db/src/schema/` — DB schema (contacts, messages, ai_settings, style_profile, activity_events)
+- `artifacts/api-server/src/lib/whatsapp.ts` — WhatsApp connection + auto-reply engine
+- `artifacts/api-server/src/lib/ai.ts` — AI reply generation + style analysis
+- `artifacts/api-server/src/routes/` — API route handlers
+- `artifacts/whatsapp-ai/src/` — React frontend dashboard
+- `artifacts/api-server/data/wa-auth/` — WhatsApp session auth files (auto-created)
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+- WhatsApp connection via Baileys (scans QR, no API key needed, no phone app needed)
+- Style profile stored as JSON strings in Postgres (traits[], commonPhrases[])
+- Typing simulation uses WPM calculation: delay = (words / wpm) * 60 * 1000, clamped to min/max
+- Auto-reply checks global setting AND per-contact setting before responding
+- Message history stored in DB on every incoming/outgoing message for style learning
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
+- **Dashboard**: Stats overview, connection status, recent activity feed
+- **Connect**: Scan QR code to link WhatsApp; disconnects cleanly and wipes auth
+- **Contacts**: See all WhatsApp contacts, toggle auto-reply per contact
+- **Messages**: Browse full conversation threads per contact
+- **Style Profile**: Import WhatsApp chat exports, trigger AI style analysis, view learned traits
+- **Settings**: Configure typing speed, delays, AI model, global auto-reply toggle
 
 ## User preferences
 
@@ -38,7 +57,11 @@ _Populate as you build — explicit user instructions worth remembering across s
 
 ## Gotchas
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
+- `protobufjs` must be installed as a direct dep (not just Baileys transitive) because esbuild externalizes it
+- WhatsApp auth session stored at `artifacts/api-server/data/wa-auth/` — delete to force fresh QR
+- Style profile traits/commonPhrases stored as JSON strings — parse with `JSON.parse()` before use
+- Always run `pnpm run typecheck:libs` after changing `lib/db/src/schema/` before checking api-server
+- Baileys emits `connection.update` multiple times; reconnect logic uses 3s delay to avoid loops
 
 ## Pointers
 
